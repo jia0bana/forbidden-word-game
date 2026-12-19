@@ -86,7 +86,15 @@
   function tick() {
     if (!latest) return;
     const ms = Bana.liveElapsed(latest.timer, receivedAt);
-    document.getElementById("timerText").textContent = `⏱ ${Bana.formatTimer(ms)}`;
+    const timeUp = Bana.isTimeUp(latest.timer, receivedAt);
+    const timerEl = document.getElementById("timerText");
+    timerEl.textContent = `⏱ ${Bana.formatTimer(ms)}`;
+    timerEl.classList.toggle("time-up", timeUp);
+    const status = document.getElementById("timerStatus");
+    if (status) {
+      status.hidden = !timeUp;
+      status.textContent = timeUp ? "⏰ 時間到！" : "";
+    }
   }
 
   if (!token) {

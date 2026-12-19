@@ -12,7 +12,11 @@
     lastRound: null,
     ownWordVisible: false,
     ownSecretKey: null,
+    primedTimer: false,
+    rangForExpiry: false,
   };
+
+  const bell = Bana.createHostBell();
 
   const els = {
     urlSubmit: document.getElementById("urlSubmit"),
@@ -24,6 +28,10 @@
     roundBadge: document.getElementById("roundBadge"),
     streakBadge: document.getElementById("streakBadge"),
     timerText: document.getElementById("timerText"),
+    timerPanel: document.getElementById("timerPanel"),
+    timerStatus: document.getElementById("timerStatus"),
+    timerMute: document.getElementById("timerMute"),
+    timerBellTest: document.getElementById("timerBellTest"),
     phaseText: document.getElementById("phaseText"),
     challengerPickStatus: document.getElementById("challengerPickStatus"),
     hostPickStatus: document.getElementById("hostPickStatus"),
@@ -177,12 +185,54 @@
     document.getElementById("startRoundBtn").disabled = data.phase === "picking" || data.phase === "playing";
     document.getElementById("bustBana").disabled = data.phase !== "playing";
     document.getElementById("bustChallenger").disabled = data.phase !== "playing";
+    syncTimerUi();
+    maybeRingTimeUp(data);
+  }
+
+  function syncMuteButton() {
+    if (!els.timerMute) return;
+    els.timerMute.textContent = bell.isMuted() ? "鈴聲：關" : "鈴聲：開";
+    els.timerMute.setAttribute("aria-pressed", bell.isMuted() ? "true" : "false");
+  }
+
+  function syncTimerUi() {
+    if (!state.data) return;
+    const ms = Bana.liveElapsed(state.data.timer, state.receivedAt);
+    const timeUp = Bana.isTimeUp(state.data.timer, state.receivedAt);
+    els.timerText.textContent = `⏱ ${Bana.formatTimer(ms)}`;
+    els.timerText.classList.toggle("time-up", timeUp);
+    if (els.timerPanel) els.timerPanel.classList.toggle("time-up", timeUp);
+    if (els.timerStatus) {
+      els.timerStatus.hidden = !timeUp;
+      els.timerStatus.textContent = timeUp
+        ? `⏰ 時間到！已停在 ${Bana.formatTimer(Bana.timerLimitMs(state.data.timer))}`
+        : "";
+    }
+    const startBtn = document.getElementById("timerStart");
+    if (startBtn) startBtn.disabled = timeUp;
+  }
+
+  function maybeRingTimeUp(data) {
+    const timeUp = Bana.isTimeUp(data.timer, state.receivedAt);
+    if (!state.primedTimer) {
+      state.primedTimer = true;
+      state.rangForExpiry = timeUp;
+      return;
+    }
+    if (!timeUp) {
+      state.rangForExpiry = false;
+      return;
+    }
+    if (!state.rangForExpiry) {
+      state.rangForExpiry = true;
+      bell.play();
+    }
   }
 
   function tickTimer() {
     if (!state.data) return;
-    const ms = Bana.liveElapsed(state.data.timer, state.receivedAt);
-    els.timerText.textContent = `⏱ ${Bana.formatTimer(ms)}`;
+    syncTimerUi();
+    maybeRingTimeUp(state.data);
   }
 
   async function loadWords() {
@@ -258,15 +308,35 @@
     }
   });
 
-  document.getElementById("timerStart").addEventListener("click", () =>
-    Bana.api("/api/host/timer", { method: "POST", body: JSON.stringify({ action: "start" }) })
-  );
-  document.getElementById("timerPause").addEventListener("click", () =>
-    Bana.api("/api/host/timer", { method: "POST", body: JSON.stringify({ action: "pause" }) })
-  );
-  document.getElementById("timerReset").addEventListener("click", () =>
-    Bana.api("/api/host/timer", { method: "POST", body: JSON.stringify({ action: "reset" }) })
-  );
+  document.addEventListener("pointerdown", () => bell.unlock());
+  document.addEventListener("keydown", () => bell.unlock());
+  syncMuteButton();
+
+  document.getElementById("timerStart").addEventListener("click", () => {
+    bell.unlock();
+    Bana.api("/api/host/timer", { method: "POST", body: JSON.stringify({ action: "start" }) });
+  });
+  document.getElementById("timerPause").addEventListener("click", () => {
+    bell.unlock();
+    Bana.api("/api/host/timer", { method: "POST", body: JSON.stringify({ action: "pause" }) });
+  });
+  document.getElementById("timerReset").addEventListener("click", () => {
+    bell.unlock();
+    Bana.api("/api/host/timer", { method: "POST", body: JSON.stringify({ action: "reset" }) });
+  });
+  if (els.timerBellTest) {
+    els.timerBellTest.addEventListener("click", () => {
+      bell.unlock();
+      bell.play();
+    });
+  }
+  if (els.timerMute) {
+    els.timerMute.addEventListener("click", () => {
+      bell.unlock();
+      bell.toggleMute();
+      syncMuteButton();
+    });
+  }
 
   document.getElementById("startRoundBtn").addEventListener("click", async () => {
     hideOwnWord();

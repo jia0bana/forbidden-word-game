@@ -98,8 +98,11 @@
       document.getElementById("ruleText").textContent = "💥 本局結束・禁詞揭曉";
     } else {
       center.classList.remove("won");
-      document.getElementById("ruleText").textContent = "⚡ 一擊必殺・說到就輸";
+      document.getElementById("ruleText").textContent = Bana.isTimeUp(data.timer, receivedAt)
+        ? "⏰ 時間到！"
+        : "⚡ 一擊必殺・說到就輸";
     }
+    center.classList.toggle("time-up", Bana.isTimeUp(data.timer, receivedAt) && data.phase !== "bust");
 
     if (data.phase === "bust" && lastPhase !== "bust") {
       banaCard.classList.remove("busted");
@@ -114,7 +117,15 @@
   function tick() {
     if (!latest) return;
     const ms = Bana.liveElapsed(latest.timer, receivedAt);
-    document.getElementById("timerText").textContent = `⏱ ${Bana.formatTimer(ms)}`;
+    const timeUp = Bana.isTimeUp(latest.timer, receivedAt);
+    const timerEl = document.getElementById("timerText");
+    timerEl.textContent = `⏱ ${Bana.formatTimer(ms)}`;
+    timerEl.classList.toggle("time-up", timeUp);
+    const center = document.querySelector(".center");
+    if (center) center.classList.toggle("time-up", timeUp && latest.phase !== "bust");
+    if (latest.phase !== "bust") {
+      document.getElementById("ruleText").textContent = timeUp ? "⏰ 時間到！" : "⚡ 一擊必殺・說到就輸";
+    }
     if (latest.phase === "picking") {
       document.getElementById("banaBody").innerHTML = sideView(latest, "bana");
       document.getElementById("challengerBody").innerHTML = sideView(latest, "challenger");

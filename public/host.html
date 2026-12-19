@@ -66,13 +66,18 @@
             <span class="badge badge-red" id="streakBadge">尚無連勝</span>
           </div>
 
-          <div class="dark-panel" style="margin-top:16px">
+          <div class="dark-panel" id="timerPanel" style="margin-top:16px">
             <div class="panel-body" style="text-align:center">
               <div class="timer-xl" id="timerText">⏱ 00:00</div>
+              <div class="timer-status" id="timerStatus" hidden>⏰ 時間到！已停在 07:00</div>
               <div class="row" style="justify-content:center;margin-top:12px">
                 <button class="btn" id="timerStart">開始</button>
                 <button class="btn btn-cream" id="timerPause">暫停</button>
                 <button class="btn btn-dark" id="timerReset">重設</button>
+              </div>
+              <div class="row timer-audio" style="justify-content:center;margin-top:10px">
+                <button class="btn btn-cream btn-compact" id="timerBellTest" type="button">測試鈴聲</button>
+                <button class="btn btn-dark btn-compact" id="timerMute" type="button" aria-pressed="false">鈴聲：開</button>
               </div>
             </div>
           </div>

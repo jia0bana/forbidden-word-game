@@ -114,6 +114,8 @@ body.studio {
 
 h1, h2, h3 { line-height: 1.2; }
 
+h1 { font-size: clamp(28px, 5vw, 40px); }
+
 .lead {
   font-size: 18px;
   line-height: 1.55;
