@@ -214,9 +214,10 @@ app.use((req, res) => {
 });
 
 setInterval(() => {
+  const stoppedAtLimit = game.syncTimerLimit();
   const match = game.getMatch();
-  if (match.timerRunning) broadcast();
-}, 1000);
+  if (match.timerRunning || stoppedAtLimit) broadcast();
+}, 250);
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`蕉バナ 禁詞遊戲 DC 1v1 已啟動：http://127.0.0.1:${PORT}`);

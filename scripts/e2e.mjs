@@ -45,6 +45,127 @@ function keysOf(obj) {
   return Object.keys(obj || {});
 }
 
+async function waitForHealthAt(base) {
+  for (let i = 0; i < 50; i += 1) {
+    try {
+      const res = await fetch(`${base}/api/health`);
+      if (res.ok) return;
+    } catch {
+      // retry
+    }
+    await sleep(100);
+  }
+  throw new Error(`server did not start at ${base}`);
+}
+
+async function jsonAt(base, path, options = {}) {
+  const res = await fetch(`${base}${path}`, {
+    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+    ...options,
+  });
+  const data = await res.json();
+  return { res, data };
+}
+
+async function runTimerLimitChecks() {
+  const timerPort = 34568;
+  const timerBase = `http://127.0.0.1:${timerPort}`;
+  const timerLimitMs = 1200;
+  const timerDb = join(dir, "timer.db");
+
+  function spawnTimerServer() {
+    return spawn(process.execPath, ["server/index.js"], {
+      env: {
+        ...process.env,
+        PORT: String(timerPort),
+        BANA_DB_PATH: timerDb,
+        BANA_TIMER_LIMIT_MS: String(timerLimitMs),
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  }
+
+  let timerChild = spawnTimerServer();
+  let timerErr = "";
+  timerChild.stderr.on("data", (chunk) => {
+    timerErr += chunk.toString();
+  });
+
+  try {
+    await waitForHealthAt(timerBase);
+
+    const started = await jsonAt(timerBase, "/api/host/timer", {
+      method: "POST",
+      body: JSON.stringify({ action: "start" }),
+    });
+    assert(started.data.ok, "short-limit timer should start");
+    assert(started.data.timer.running === true, "short-limit timer running after start");
+    assert(started.data.timer.limitMs === timerLimitMs, "test server should use shortened timer limit");
+
+    await sleep(timerLimitMs + 500);
+
+    let state = (await jsonAt(timerBase, "/api/state?role=host")).data;
+    assert(state.timer.running === false, "timer should auto-stop at the limit");
+    assert(state.timer.expired === true, "timer should report expired at the limit");
+    assert(state.timer.elapsedMs === timerLimitMs, `timer should freeze at limit, got ${state.timer.elapsedMs}`);
+
+    await sleep(400);
+    state = (await jsonAt(timerBase, "/api/state?role=obs")).data;
+    assert(state.timer.running === false, "OBS should also see the stopped timer");
+    assert(state.timer.elapsedMs === timerLimitMs, "stopped timer must not keep counting");
+
+    const restartAttempt = await jsonAt(timerBase, "/api/host/timer", {
+      method: "POST",
+      body: JSON.stringify({ action: "start" }),
+    });
+    assert(restartAttempt.data.timer.running === false, "start after expiry must stay stopped");
+    assert(restartAttempt.data.timer.elapsedMs === timerLimitMs, "start after expiry must stay at the limit");
+
+    timerChild.kill("SIGTERM");
+    await sleep(200);
+    timerChild = spawnTimerServer();
+    timerErr = "";
+    timerChild.stderr.on("data", (chunk) => {
+      timerErr += chunk.toString();
+    });
+    await waitForHealthAt(timerBase);
+
+    state = (await jsonAt(timerBase, "/api/state?role=host")).data;
+    assert(state.timer.running === false, "expired timer should stay stopped after server restart");
+    assert(state.timer.elapsedMs === timerLimitMs, "expired timer should stay at the limit after restart");
+    assert(state.timer.expired === true, "expired flag should persist after restart");
+
+    const reset = await jsonAt(timerBase, "/api/host/timer", {
+      method: "POST",
+      body: JSON.stringify({ action: "reset" }),
+    });
+    assert(reset.data.timer.elapsedMs === 0, "reset should clear the expired timer");
+    assert(reset.data.timer.running === false, "reset should leave timer paused");
+    assert(reset.data.timer.expired === false, "reset should clear expired flag");
+
+    const startedAgain = await jsonAt(timerBase, "/api/host/timer", {
+      method: "POST",
+      body: JSON.stringify({ action: "start" }),
+    });
+    assert(startedAgain.data.timer.running === true, "timer should start again after reset");
+
+    await sleep(300);
+    const paused = await jsonAt(timerBase, "/api/host/timer", {
+      method: "POST",
+      body: JSON.stringify({ action: "pause" }),
+    });
+    assert(paused.data.timer.running === false, "pause should still work before the limit");
+    assert(paused.data.timer.elapsedMs > 0, "pause should keep elapsed time");
+    assert(paused.data.timer.elapsedMs < timerLimitMs, "pause before limit should not expire");
+    assert(paused.data.timer.expired === false, "paused timer before limit is not expired");
+  } catch (err) {
+    if (timerErr) console.error(timerErr);
+    throw err;
+  } finally {
+    timerChild.kill("SIGTERM");
+  }
+}
+
 const child = spawn(process.execPath, ["server/index.js"], {
   env: { ...process.env, PORT: String(PORT), BANA_DB_PATH: dbPath },
   stdio: ["ignore", "pipe", "pipe"],
@@ -63,6 +184,19 @@ try {
   const submitHtml = await submitPage.text();
   assert(!submitHtml.includes("/host"), "submit page must not link to /host");
   assert(!submitHtml.includes("/challenger"), "submit page must not link to /challenger");
+
+  const rootPage = await fetch(`${BASE}/`);
+  assert(rootPage.ok, "root submit page should load");
+  const rootHtml = await rootPage.text();
+  for (const html of [submitHtml, rootHtml]) {
+    assert(html.includes("禁詞遊戲 DC 1v1（會員優先！）"), "submit title copy should be updated");
+    assert(html.includes("禁詞遊戲再升級！把你們最想看 Bana 與挑戰者講出來的詞丟進來吧！ 說到就輸！！！"), "submit lead copy should be updated");
+    assert(html.includes("投稿後會進入共用詞庫，但這裡不會公開完整清單，避免劇透"), "submit spoiler copy should be updated");
+    assert(html.includes("🍌⚠ 禁詞注意 🍌⚠　誰會贏到最後"), "submit footer copy should be updated");
+    assert(!html.includes("猴子們把你們最想看 Bana 或挑戰者講出來的詞丟進來吧！"), "old submit lead copy should be gone");
+    assert(!html.includes("一擊必殺・說到就輸。投稿後會進入共用詞庫"), "old submit description should be gone");
+    assert(!html.includes("說到就輸，猴子們手下留情……或不要。"), "old footer copy should be gone");
+  }
 
   const empty = await req("/api/submit", { method: "POST", body: JSON.stringify({ word: "   " }) });
   assert(empty.res.status === 400, "empty submit should fail");
@@ -95,9 +229,11 @@ try {
   assert(submitState.data.wordCount >= 21, "pool count should include starter + fan word");
   assert(!("words" in submitState.data), "submit state must not leak word list");
 
-  let host = (await req("/api/state?role=host")).data;
+  let   host = (await req("/api/state?role=host")).data;
   const token = host.challengerToken;
   assert(token, "host should expose challenger token");
+  assert(host.timer.limitMs === 7 * 60 * 1000, "default timer limit should be 7 minutes");
+  assert(host.timer.expired === false, "fresh timer should not be expired");
 
   const start = await req("/api/host/start-round", { method: "POST", body: "{}" });
   assert(start.data.ok, `start round failed: ${start.data.message}`);
@@ -129,6 +265,8 @@ try {
   const hiddenSecretsPage = await fetch(`${BASE}/host`);
   const hostHtml = await hiddenSecretsPage.text();
   assert(hostHtml.includes("👁️ 顯示我的禁詞"), "host page should include the reveal toggle");
+  assert(hostHtml.includes("測試鈴聲"), "host page should include a timer bell test button");
+  assert(hostHtml.includes("timerStatus"), "host page should include a time-up status");
   assert(!hostHtml.includes(chall.banaCandidates[0]), "host HTML must not embed Bana candidates");
 
   const defaultHostAgain = (await req("/api/state?role=host")).data;
@@ -230,6 +368,8 @@ try {
   assert(obsHtml.includes("background: transparent") || (await fetch(`${BASE}/css/obs.css`).then((r) => r.text())).includes("background: transparent"), "OBS must be transparent");
   assert(!obsHtml.includes("Live2D"), "OBS must not include Live2D placeholder");
   assert(!obsHtml.includes("聊天室"), "OBS must not include fake chat");
+
+  await runTimerLimitChecks();
 
   console.log("E2E passed");
   console.log("checked keys host", keysOf(host));

@@ -46,6 +46,35 @@
   line-height: 1;
 }
 
+.timer-xl.time-up,
+.dark-panel.time-up .timer-xl {
+  color: #ffd23f;
+  animation: timeup-pulse 0.9s ease-in-out infinite;
+}
+
+.dark-panel.time-up {
+  border-color: #e8262f;
+  box-shadow: 0 10px 0 rgba(232, 38, 47, 0.45);
+}
+
+.timer-status {
+  margin-top: 10px;
+  color: #ffd23f;
+  font-size: 22px;
+  letter-spacing: 1px;
+}
+
+.btn-compact {
+  font-size: 16px;
+  padding: 6px 12px;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+}
+
+@keyframes timeup-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+
 .badge {
   display: inline-flex;
   align-items: center;

@@ -26,6 +26,12 @@
 }
 .pick-card.locked { background: #8c97ff; }
 .timer-xl { font-size: 48px; letter-spacing: 2px; }
+.timer-xl.time-up { color: #e8262f; }
+.timer-status {
+  margin-top: 8px;
+  color: #e8262f;
+  font-size: 22px;
+}
 .ended {
   background: #fffdf5;
   color: #1a1a1c;

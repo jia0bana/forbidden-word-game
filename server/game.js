@@ -3,6 +3,15 @@ const db = require("./db");
 const MAX_WORD_LEN = 16;
 const MAX_NICK_LEN = 16;
 const MAX_NAME_LEN = 16;
+const DEFAULT_TIMER_LIMIT_MS = 7 * 60 * 1000;
+
+function readTimerLimitMs() {
+  const raw = Number(process.env.BANA_TIMER_LIMIT_MS);
+  if (Number.isFinite(raw) && raw > 0) return Math.floor(raw);
+  return DEFAULT_TIMER_LIMIT_MS;
+}
+
+const TIMER_LIMIT_MS = readTimerLimitMs();
 
 let match = db.init();
 
@@ -27,16 +36,45 @@ function normalizeName(raw, fallback = "") {
   return text || fallback;
 }
 
+function rawElapsedMs() {
+  if (!match.timerRunning || !match.timerStartedAt) return match.timerElapsedMs || 0;
+  return (match.timerElapsedMs || 0) + Math.max(0, Date.now() - match.timerStartedAt);
+}
+
 function currentElapsedMs() {
-  if (!match.timerRunning || !match.timerStartedAt) return match.timerElapsedMs;
-  return match.timerElapsedMs + Math.max(0, Date.now() - match.timerStartedAt);
+  return Math.min(rawElapsedMs(), TIMER_LIMIT_MS);
+}
+
+function timerExpired() {
+  return currentElapsedMs() >= TIMER_LIMIT_MS;
+}
+
+function syncTimerLimit() {
+  if (!match.timerRunning) {
+    if ((match.timerElapsedMs || 0) > TIMER_LIMIT_MS) {
+      match.timerElapsedMs = TIMER_LIMIT_MS;
+      persist();
+      return true;
+    }
+    return false;
+  }
+  if (rawElapsedMs() < TIMER_LIMIT_MS) return false;
+  match.timerElapsedMs = TIMER_LIMIT_MS;
+  match.timerRunning = false;
+  match.timerStartedAt = null;
+  persist();
+  return true;
 }
 
 function snapshotTimer() {
+  syncTimerLimit();
+  const elapsedMs = currentElapsedMs();
   return {
-    elapsedMs: currentElapsedMs(),
+    elapsedMs,
     running: Boolean(match.timerRunning),
     serverNow: Date.now(),
+    limitMs: TIMER_LIMIT_MS,
+    expired: elapsedMs >= TIMER_LIMIT_MS,
   };
 }
 
@@ -58,14 +96,24 @@ function shuffle(list) {
 }
 
 function pauseTimerInternal() {
-  if (!match.timerRunning) return;
+  if (!match.timerRunning) {
+    syncTimerLimit();
+    return;
+  }
   match.timerElapsedMs = currentElapsedMs();
   match.timerRunning = false;
   match.timerStartedAt = null;
 }
 
 function startTimerInternal() {
+  syncTimerLimit();
   if (match.timerRunning) return;
+  if (timerExpired()) {
+    match.timerElapsedMs = TIMER_LIMIT_MS;
+    match.timerRunning = false;
+    match.timerStartedAt = null;
+    return;
+  }
   match.timerRunning = true;
   match.timerStartedAt = Date.now();
 }
@@ -462,11 +510,16 @@ function listHostWords() {
 
 function reloadFromDisk() {
   match = db.loadMatch();
+  syncTimerLimit();
   return match;
 }
 
+syncTimerLimit();
+
 module.exports = {
   MAX_WORD_LEN,
+  TIMER_LIMIT_MS,
+  DEFAULT_TIMER_LIMIT_MS,
   submitWord,
   hostAddWord,
   hostDeleteWord,
@@ -488,4 +541,5 @@ module.exports = {
   snapshotTimer,
   persist,
   reloadFromDisk,
+  syncTimerLimit,
 };
