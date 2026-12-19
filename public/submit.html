@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>禁詞投稿｜蕉バナ Bana</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/studio.css">
+  <style>
+    .pool {
+      margin-top: 16px;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .hint { margin-top: 10px; font-size: 15px; }
+  </style>
+</head>
+<body class="studio">
+  <div class="hazard" aria-hidden="true">
+    <div class="hazard-track" id="hazardTrack"></div>
+  </div>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="hero-head">
+        <span>🍌 蕉バナ Bana</span>
+        <span class="pill">猴子投稿區</span>
+      </div>
+      <div class="hero-body">
+        <h1>禁詞遊戲 DC 1v1</h1>
+        <p class="lead" style="margin-top:10px">
+          猴子們把你們最想看 Bana 或挑戰者講出來的詞丟進來吧！
+          一擊必殺・說到就輸。投稿後會進入共用詞庫，但這裡不會公開完整清單，避免劇透。
+        </p>
+        <div class="pool">
+          <div class="stat">詞庫目前 <span id="wordCount">—</span> 個禁詞</div>
+          <div class="muted">每個詞最多 16 字</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head" style="background:#8c97ff">
+        <span>🐒 我要投稿禁詞</span>
+      </div>
+      <div class="card-body">
+        <form id="submitForm">
+          <label for="word">禁詞</label>
+          <input id="word" name="word" type="text" maxlength="16" placeholder="例如：真的假的" autocomplete="off" required>
+          <label for="nickname">暱稱（可空白）</label>
+          <input id="nickname" name="nickname" type="text" maxlength="16" placeholder="猴子一號" autocomplete="nickname">
+          <p class="hint muted">重複的詞不能再投一次。空白會被自動去掉。</p>
+          <div style="margin-top:18px">
+            <button class="btn btn-block" type="submit">送出投稿 🍌</button>
+          </div>
+        </form>
+        <div id="toast" class="toast" role="status"></div>
+      </div>
+    </section>
+
+    <p class="footer-note">🍌⚠ 禁詞注意 🍌⚠　說到就輸，猴子們手下留情……或不要。</p>
+  </main>
+
+  <script src="/js/shared.js"></script>
+  <script src="/js/submit.js"></script>
+</body>
+</html>
