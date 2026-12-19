@@ -1,0 +1,19 @@
+{
+  "name": "bana-forbidden-word-dc-1v1",
+  "version": "1.0.0",
+  "private": true,
+  "description": "蕉バナ Bana 禁詞遊戲 DC 1v1 — 綜藝節目風即時直播輔助",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node server/index.js",
+    "test": "node scripts/e2e.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.8.1",
+    "express": "^4.21.2"
+  }
+}

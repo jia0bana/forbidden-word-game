@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>挑戰者｜禁詞遊戲 DC 1v1</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/studio.css">
+  <link rel="stylesheet" href="/css/challenger.css">
+</head>
+<body class="studio">
+  <div class="hazard" aria-hidden="true">
+    <div class="hazard-track" id="hazardTrack"></div>
+  </div>
+
+  <main class="wrap">
+    <div id="ended" class="ended" hidden>這組挑戰者連結已結束，請跟 Bana 拿新連結</div>
+
+    <div id="app" hidden>
+      <section class="hero">
+        <div class="hero-head" style="background:#8c97ff">
+          <span>🐒 挑戰者：<span id="nameText">阿明</span></span>
+          <span class="pill" style="background:#1a1a1c;color:#8c97ff">DC 語音</span>
+        </div>
+        <div class="hero-body center">
+          <div class="timer-xl" id="timerText">⏱ 00:00</div>
+          <p class="lead" id="phaseText" style="margin-top:8px">等待 Bana 開局</p>
+          <div class="row" style="justify-content:center;margin-top:10px">
+            <span class="stat" id="roundBadge">第 0 局</span>
+            <span class="stat" id="streakBadge">尚無連勝</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="pickPanel" hidden>
+        <div class="card-head" style="background:#ffd23f"><span>幫 Bana 選一個禁詞</span></div>
+        <div class="card-body">
+          <p class="lead">選好之後就不能改。你自己的禁詞要等這局結束才會揭曉。</p>
+          <div class="pick-grid" id="pickGrid"></div>
+        </div>
+      </section>
+
+      <section class="card" id="playPanel" hidden>
+        <div class="card-head" style="background:#ffd23f"><span>Bana 的禁詞</span></div>
+        <div class="card-body center">
+          <div class="muted">想辦法誘導她說出來！</div>
+          <div class="big-word" id="banaWord">—</div>
+          <p class="lead">你自己的禁詞仍保密，踩雷後才會公布。</p>
+        </div>
+      </section>
+
+      <section class="card" id="bustPanel" hidden>
+        <div class="card-head" style="background:#e8262f;color:#fff"><span>本局結果</span></div>
+        <div class="card-body center">
+          <p class="lead" id="bustResult"></p>
+          <p style="margin-top:12px;font-size:22px">Bana 禁詞：<span id="revealBana"></span></p>
+          <p style="margin-top:8px;font-size:22px">你的禁詞：<span id="revealSelf"></span></p>
+        </div>
+      </section>
+
+      <div id="toast" class="toast"></div>
+    </div>
+  </main>
+
+  <script src="/js/shared.js"></script>
+  <script src="/js/challenger.js"></script>
+</body>
+</html>

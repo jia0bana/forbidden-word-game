@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bana 主控台｜禁詞遊戲 DC 1v1</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/studio.css">
+  <link rel="stylesheet" href="/css/host.css">
+</head>
+<body class="studio">
+  <div class="hazard" aria-hidden="true">
+    <div class="hazard-track" id="hazardTrack"></div>
+  </div>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="hero-head">
+        <span>🍌 蕉バナ Bana 主控台</span>
+        <span class="pill">主播專用</span>
+      </div>
+      <div class="hero-body">
+        <p class="lead">這裡可以開局、幫挑戰者選禁詞、判定踩雷。妳自己的候選詞與最終禁詞預設隱藏，需要時再手動顯示。</p>
+      </div>
+    </section>
+
+    <section class="card" style="margin-bottom:18px">
+      <div class="card-head" style="background:#ffd23f"><span>一鍵複製連結</span></div>
+      <div class="card-body">
+        <div class="url-row">
+          <strong>觀眾投稿頁</strong>
+          <code id="urlSubmit"></code>
+          <button class="btn" data-copy="urlSubmit">複製</button>
+          <span></span>
+        </div>
+        <div class="url-row">
+          <strong>挑戰者頁</strong>
+          <code id="urlChallenger"></code>
+          <button class="btn" data-copy="urlChallenger">複製</button>
+          <button class="btn btn-dark" id="rotateBtn">換新連結</button>
+        </div>
+        <div class="url-row">
+          <strong>OBS 來源頁</strong>
+          <code id="urlObs"></code>
+          <button class="btn" data-copy="urlObs">複製</button>
+          <span class="muted">1920×1080</span>
+        </div>
+        <div id="copyToast" class="toast"></div>
+      </div>
+    </section>
+
+    <div class="grid">
+      <section class="card">
+        <div class="card-head" style="background:#8c97ff"><span>挑戰者與賽況</span></div>
+        <div class="card-body">
+          <label for="challengerName">挑戰者名稱</label>
+          <div class="row">
+            <input id="challengerName" class="grow" type="text" maxlength="16" value="阿明">
+            <button class="btn" id="saveNameBtn">更新名稱</button>
+          </div>
+
+          <div class="row" style="margin-top:16px">
+            <span class="badge badge-yellow" id="roundBadge">第 0 局</span>
+            <span class="badge badge-red" id="streakBadge">尚無連勝</span>
+          </div>
+
+          <div class="dark-panel" style="margin-top:16px">
+            <div class="panel-body" style="text-align:center">
+              <div class="timer-xl" id="timerText">⏱ 00:00</div>
+              <div class="row" style="justify-content:center;margin-top:12px">
+                <button class="btn" id="timerStart">開始</button>
+                <button class="btn btn-cream" id="timerPause">暫停</button>
+                <button class="btn btn-dark" id="timerReset">重設</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head" style="background:#ffd23f"><span>本局狀態</span></div>
+        <div class="card-body">
+          <p class="status-line" id="phaseText">等待開局</p>
+          <p class="status-line" id="challengerPickStatus">挑戰者尚未選詞</p>
+          <div class="row" style="margin-top:14px">
+            <button class="btn btn-dark" id="ownWordToggle" type="button">👁️ 顯示我的禁詞</button>
+          </div>
+          <div id="ownWordCard" class="own-word-card" hidden></div>
+          <div id="revealBox" class="reveal-box" hidden></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card" style="margin-top:18px">
+      <div class="card-head" style="background:#ffd23f"><span>3 選 1 抽詞</span></div>
+      <div class="card-body">
+        <div class="row">
+          <button class="btn" id="startRoundBtn">開始新一局／抽詞</button>
+        </div>
+        <p class="muted" style="margin-top:10px">下面三張是要給挑戰者的候選禁詞。點一張即可鎖定。</p>
+        <div class="pick-grid" id="pickGrid"></div>
+        <p class="status-line" id="hostPickStatus">尚未抽詞</p>
+      </div>
+    </section>
+
+    <section class="card" style="margin-top:18px">
+      <div class="card-head" style="background:#e8262f;color:#fff"><span>踩雷判定</span></div>
+      <div class="card-body">
+        <div class="bust-row">
+          <button class="btn btn-red" id="bustBana">💥 Bana 踩雷（挑戰者勝）</button>
+          <button class="btn btn-red" id="bustChallenger">💥 挑戰者踩雷（Bana 勝）</button>
+        </div>
+        <div class="row" style="margin-top:16px">
+          <button class="btn btn-purple" id="nextChallengerBtn">換下一位挑戰者</button>
+        </div>
+        <div id="nextBox" hidden style="margin-top:14px">
+          <label for="nextName">下一位挑戰者名稱</label>
+          <input id="nextName" type="text" maxlength="16" placeholder="例如：小華">
+          <label class="row" style="font-weight:700">
+            <input id="keepBanaStreak" type="checkbox" checked>
+            保留 Bana 目前連勝
+          </label>
+          <div class="row" style="margin-top:10px">
+            <button class="btn btn-dark" id="confirmNextBtn">確認更換並換新連結</button>
+          </div>
+        </div>
+        <div id="hostToast" class="toast"></div>
+      </div>
+    </section>
+
+    <section class="card" style="margin-top:18px">
+      <div class="card-head" style="background:#1a1a1c;color:#ffd23f"><span>詞庫管理</span></div>
+      <div class="card-body">
+        <p class="muted">直播中預設模糊，避免 Bana 自己先看到詞庫。需要整理時再顯示。</p>
+        <div class="row word-tools">
+          <button class="btn" id="toggleWordsBtn">顯示詞庫</button>
+          <label class="row" style="font-weight:700">
+            <input id="noRepeat" type="checkbox" checked>
+            抽過不重複
+          </label>
+          <button class="btn btn-cream" id="restoreBtn">補回內建起始詞</button>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <input id="newWord" class="grow" type="text" maxlength="16" placeholder="手動新增禁詞">
+          <button class="btn" id="addWordBtn">新增</button>
+        </div>
+        <div id="wordList" class="word-list blurred"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/js/shared.js"></script>
+  <script src="/js/host.js"></script>
+</body>
+</html>
