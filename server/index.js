@@ -183,7 +183,7 @@ app.post("/api/host/rotate-token", (_req, res) => {
 });
 
 app.post("/api/host/next-challenger", (req, res) => {
-  const resetScore = req.body?.resetScore === undefined ? true : Boolean(req.body.resetScore);
+  const resetScore = req.body?.resetScore === undefined ? false : Boolean(req.body.resetScore);
   const result = game.nextChallenger(req.body?.name, Boolean(req.body?.keepBanaStreak), resetScore);
   if (!result.ok) return jsonErr(res, result);
   broadcast();

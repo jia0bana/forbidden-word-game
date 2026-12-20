@@ -427,6 +427,7 @@
         }),
       });
       els.nextBox.hidden = true;
+      document.getElementById("resetScoreOnNext").checked = false;
       toast(els.hostToast, "已換下一位挑戰者，並產生新連結。", false);
     } catch (err) {
       toast(els.hostToast, err.message, true);

@@ -484,7 +484,7 @@ function rotateToken() {
   return { ok: true, challengerToken: match.challengerToken };
 }
 
-function nextChallenger(rawName, keepBanaStreak, resetScore = true) {
+function nextChallenger(rawName, keepBanaStreak, resetScore = false) {
   const name = normalizeName(rawName, "");
   if (!name) return { ok: false, status: 400, message: "請輸入下一位挑戰者的名字" };
   if (graphemeLength(name) > MAX_NAME_LEN) {
