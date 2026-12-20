@@ -1,7 +1,14 @@
 (function () {
-  if (new URLSearchParams(location.search).get("preview") === "1") {
+  const preview = new URLSearchParams(location.search).get("preview") === "1";
+  if (preview) {
     document.body.classList.add("preview");
   }
+
+  const PREVIEW_SAMPLE = {
+    banaScore: 2,
+    challengerScore: 1,
+    streakLabel: "🔥 Bana 2 連勝",
+  };
 
   let latest = null;
   let receivedAt = Date.now();
@@ -64,11 +71,40 @@
     return `<div class="idle-msg">等待開局</div>`;
   }
 
-  function render(data) {
+  function scoreText(value) {
+    const n = Number(value);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  }
+
+  function renderScoreBadge(id, value) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.innerHTML = `<span class="score-num">${scoreText(value)}</span> 分`;
+  }
+
+  function withPreviewSample(data) {
+    if (!preview) return data;
+    const idlePreview = !data.round && !(data.banaScore > 0) && !(data.challengerScore > 0);
+    if (!idlePreview) return data;
+    return {
+      ...data,
+      banaScore: PREVIEW_SAMPLE.banaScore,
+      challengerScore: PREVIEW_SAMPLE.challengerScore,
+      streakLabel:
+        data.streakLabel && data.streakLabel !== "尚無連勝"
+          ? data.streakLabel
+          : PREVIEW_SAMPLE.streakLabel,
+    };
+  }
+
+  function render(raw) {
+    const data = withPreviewSample(raw);
     latest = data;
     document.getElementById("challengerTitle").textContent = `🐒 挑戰者：${data.challengerName || "阿明"}`;
     document.getElementById("roundBadge").textContent = `第 ${data.round || 0} 局`;
     document.getElementById("streakBadge").textContent = data.streakLabel || "尚無連勝";
+    renderScoreBadge("banaScoreBadge", data.banaScore);
+    renderScoreBadge("challengerScoreBadge", data.challengerScore);
 
     if (data.phase === "picking" && data.banaWord && !lastBanaLocked) {
       lockAnim.bana = Date.now() + 900;

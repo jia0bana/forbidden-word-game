@@ -65,6 +65,8 @@
     document.getElementById("phaseText").textContent = phaseLabel(data);
     document.getElementById("roundBadge").textContent = `第 ${data.round || 0} 局`;
     document.getElementById("streakBadge").textContent = data.streakLabel || "尚無連勝";
+    document.getElementById("banaScoreBadge").textContent = `Bana ${data.banaScore || 0} 分`;
+    document.getElementById("challengerScoreBadge").textContent = `${data.challengerName || "挑戰者"} ${data.challengerScore || 0} 分`;
 
     const picking = data.phase === "picking";
     const playing = data.phase === "playing";

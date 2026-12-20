@@ -27,6 +27,8 @@
     challengerName: document.getElementById("challengerName"),
     roundBadge: document.getElementById("roundBadge"),
     streakBadge: document.getElementById("streakBadge"),
+    banaScoreText: document.getElementById("banaScoreText"),
+    challengerScoreText: document.getElementById("challengerScoreText"),
     timerText: document.getElementById("timerText"),
     timerPanel: document.getElementById("timerPanel"),
     timerStatus: document.getElementById("timerStatus"),
@@ -150,6 +152,8 @@
     }
     els.roundBadge.textContent = `第 ${data.round || 0} 局`;
     els.streakBadge.textContent = data.streakLabel || "尚無連勝";
+    els.banaScoreText.textContent = `${data.banaScore || 0} 分`;
+    els.challengerScoreText.textContent = `${data.challengerScore || 0} 分`;
     els.phaseText.textContent = phaseLabel(data);
     els.challengerPickStatus.textContent = data.challengerLocked
       ? "✅ 挑戰者已選好！"
@@ -380,6 +384,34 @@
     }
   });
 
+  document.querySelectorAll("[data-score-side]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      try {
+        await Bana.api("/api/host/score", {
+          method: "POST",
+          body: JSON.stringify({
+            side: btn.getAttribute("data-score-side"),
+            delta: Number(btn.getAttribute("data-score-delta")),
+          }),
+        });
+      } catch (err) {
+        toast(els.hostToast, err.message, true);
+      }
+    });
+  });
+
+  document.getElementById("resetScoreBtn").addEventListener("click", async () => {
+    try {
+      await Bana.api("/api/host/score", {
+        method: "POST",
+        body: JSON.stringify({ reset: true }),
+      });
+      toast(els.hostToast, "比分已歸零", false);
+    } catch (err) {
+      toast(els.hostToast, err.message, true);
+    }
+  });
+
   document.getElementById("nextChallengerBtn").addEventListener("click", () => {
     els.nextBox.hidden = !els.nextBox.hidden;
   });
@@ -391,6 +423,7 @@
         body: JSON.stringify({
           name: document.getElementById("nextName").value,
           keepBanaStreak: document.getElementById("keepBanaStreak").checked,
+          resetScore: document.getElementById("resetScoreOnNext").checked,
         }),
       });
       els.nextBox.hidden = true;

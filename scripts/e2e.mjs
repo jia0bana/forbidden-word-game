@@ -1,8 +1,12 @@
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+
+const require = createRequire(import.meta.url);
+const Database = require("better-sqlite3");
 
 const PORT = 34567;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -65,6 +69,188 @@ async function jsonAt(base, path, options = {}) {
   });
   const data = await res.json();
   return { res, data };
+}
+
+async function playUntilBust(base, who) {
+  const start = await jsonAt(base, "/api/host/start-round", { method: "POST", body: "{}" });
+  assert(start.data.ok, `start round failed: ${start.data.message}`);
+  const host = (await jsonAt(base, "/api/state?role=host")).data;
+  const token = host.challengerToken;
+  const pickHost = await jsonAt(base, "/api/host/pick", {
+    method: "POST",
+    body: JSON.stringify({ index: 0 }),
+  });
+  assert(pickHost.data.ok, "host pick should succeed in score flow");
+  const pickChall = await jsonAt(base, "/api/challenger/pick", {
+    method: "POST",
+    body: JSON.stringify({ token, index: 0 }),
+  });
+  assert(pickChall.data.ok, "challenger pick should succeed in score flow");
+  const bust = await jsonAt(base, "/api/host/bust", {
+    method: "POST",
+    body: JSON.stringify({ who }),
+  });
+  assert(bust.data.ok, `bust ${who} should succeed in score flow`);
+  return (await jsonAt(base, "/api/state?role=host")).data;
+}
+
+async function runScoreChecks() {
+  const scorePort = 34569;
+  const scoreBase = `http://127.0.0.1:${scorePort}`;
+  const scoreDb = join(dir, "score.db");
+  const childScore = spawn(process.execPath, ["server/index.js"], {
+    env: { ...process.env, PORT: String(scorePort), BANA_DB_PATH: scoreDb },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let scoreErr = "";
+  childScore.stderr.on("data", (chunk) => {
+    scoreErr += chunk.toString();
+  });
+
+  try {
+    await waitForHealthAt(scoreBase);
+
+    let host = (await jsonAt(scoreBase, "/api/state?role=host")).data;
+    const token = host.challengerToken;
+    assert(host.banaScore === 0 && host.challengerScore === 0, "fresh match scores start at 0");
+
+    const obs = (await jsonAt(scoreBase, "/api/state?role=obs")).data;
+    const chall = (await jsonAt(scoreBase, `/api/state?role=challenger&token=${token}`)).data;
+    assert(obs.banaScore === 0 && obs.challengerScore === 0, "OBS payload includes scores");
+    assert(chall.banaScore === 0 && chall.challengerScore === 0, "challenger payload includes scores");
+
+    host = await playUntilBust(scoreBase, "challenger");
+    assert(host.winner === "bana", "challenger bust means Bana wins");
+    assert(host.banaStreak === 1, "Bana streak still increases on bust");
+    assert(host.banaScore === 1, "Bana score auto-increments when challenger busts");
+    assert(host.challengerScore === 0, "challenger score stays put when Bana wins");
+
+    host = await playUntilBust(scoreBase, "bana");
+    assert(host.winner === "challenger", "Bana bust means challenger wins");
+    assert(host.challengerStreak === 1, "challenger streak still increases on bust");
+    assert(host.banaScore === 1, "Bana score stays after challenger win");
+    assert(host.challengerScore === 1, "challenger score auto-increments when Bana busts");
+
+    const plusBana = await jsonAt(scoreBase, "/api/host/score", {
+      method: "POST",
+      body: JSON.stringify({ side: "bana", delta: 1 }),
+    });
+    assert(plusBana.data.ok && plusBana.data.banaScore === 2, "manual +1 should raise Bana score");
+
+    const minusChall = await jsonAt(scoreBase, "/api/host/score", {
+      method: "POST",
+      body: JSON.stringify({ side: "challenger", delta: -1 }),
+    });
+    assert(minusChall.data.ok && minusChall.data.challengerScore === 0, "manual -1 should lower challenger score");
+
+    const clamp = await jsonAt(scoreBase, "/api/host/score", {
+      method: "POST",
+      body: JSON.stringify({ side: "challenger", delta: -1 }),
+    });
+    assert(clamp.data.ok && clamp.data.challengerScore === 0, "score must clamp at 0");
+
+    const obsAfterManual = (await jsonAt(scoreBase, "/api/state?role=obs")).data;
+    assert(obsAfterManual.banaScore === 2 && obsAfterManual.challengerScore === 0, "OBS sees manual score updates");
+
+    const reset = await jsonAt(scoreBase, "/api/host/score", {
+      method: "POST",
+      body: JSON.stringify({ reset: true }),
+    });
+    assert(reset.data.ok && reset.data.banaScore === 0 && reset.data.challengerScore === 0, "reset should zero both scores");
+
+    await jsonAt(scoreBase, "/api/host/score", {
+      method: "POST",
+      body: JSON.stringify({ side: "bana", delta: 1 }),
+    });
+    await jsonAt(scoreBase, "/api/host/score", {
+      method: "POST",
+      body: JSON.stringify({ side: "challenger", delta: 1 }),
+    });
+
+    const keepScores = await jsonAt(scoreBase, "/api/host/next-challenger", {
+      method: "POST",
+      body: JSON.stringify({ name: "小美", keepBanaStreak: true, resetScore: false }),
+    });
+    assert(keepScores.data.ok, "next challenger can keep scores");
+    host = (await jsonAt(scoreBase, "/api/state?role=host")).data;
+    assert(host.banaScore === 1 && host.challengerScore === 1, "unchecked resetScore keeps the current score");
+
+    const resetOnNext = await jsonAt(scoreBase, "/api/host/next-challenger", {
+      method: "POST",
+      body: JSON.stringify({ name: "小華", keepBanaStreak: true }),
+    });
+    assert(resetOnNext.data.ok, "next challenger default reset should succeed");
+    host = (await jsonAt(scoreBase, "/api/state?role=host")).data;
+    assert(host.banaScore === 0 && host.challengerScore === 0, "next challenger resets scores by default");
+
+    const hostPage = await fetch(`${scoreBase}/host`);
+    const hostHtml = await hostPage.text();
+    assert(hostHtml.includes("比分歸零"), "host page should include score reset");
+    assert(hostHtml.includes("換人時比分歸零"), "host page should include next-challenger score reset checkbox");
+    assert(hostHtml.includes('data-score-side="bana"'), "host page should include Bana score buttons");
+
+    const obsPage = await fetch(`${scoreBase}/obs`);
+    const obsHtml = await obsPage.text();
+    assert(obsHtml.includes("banaScoreBadge"), "OBS should include Bana score badge");
+    assert(obsHtml.includes("challengerScoreBadge"), "OBS should include challenger score badge");
+    assert(obsHtml.includes("streakBadge"), "OBS should keep the center streak badge");
+    assert(obsHtml.includes("連勝") || obsHtml.includes("尚無連勝"), "OBS center streak copy stays present");
+  } catch (err) {
+    if (scoreErr) console.error(scoreErr);
+    throw err;
+  } finally {
+    childScore.kill("SIGTERM");
+  }
+}
+
+async function runScoreMigrationChecks() {
+  const migPort = 34570;
+  const migBase = `http://127.0.0.1:${migPort}`;
+  const migDb = join(dir, "migrate-score.db");
+  const legacy = new Database(migDb);
+  legacy.exec(`
+    CREATE TABLE kv (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+    CREATE TABLE "match" (
+      id INTEGER PRIMARY KEY CHECK (id = 1)
+    );
+    INSERT INTO "match" (id) VALUES (1);
+  `);
+  legacy.close();
+
+  const childMig = spawn(process.execPath, ["server/index.js"], {
+    env: { ...process.env, PORT: String(migPort), BANA_DB_PATH: migDb },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let migErr = "";
+  childMig.stderr.on("data", (chunk) => {
+    migErr += chunk.toString();
+  });
+
+  try {
+    await waitForHealthAt(migBase);
+    const host = (await jsonAt(migBase, "/api/state?role=host")).data;
+    assert(host.banaScore === 0 && host.challengerScore === 0, "migrated match table should default scores to 0");
+
+    const bumped = await jsonAt(migBase, "/api/host/score", {
+      method: "POST",
+      body: JSON.stringify({ side: "bana", delta: 1 }),
+    });
+    assert(bumped.data.banaScore === 1, "migrated DB should accept score updates");
+  } catch (err) {
+    if (migErr) console.error(migErr);
+    throw err;
+  } finally {
+    childMig.kill("SIGTERM");
+  }
+
+  const migrated = new Database(migDb);
+  const cols = migrated.prepare('PRAGMA table_info("match")').all().map((col) => col.name);
+  migrated.close();
+  assert(cols.includes("bana_score"), "migration should add bana_score");
+  assert(cols.includes("challenger_score"), "migration should add challenger_score");
 }
 
 async function runTimerLimitChecks() {
@@ -234,6 +420,7 @@ try {
   assert(token, "host should expose challenger token");
   assert(host.timer.limitMs === 7 * 60 * 1000, "default timer limit should be 7 minutes");
   assert(host.timer.expired === false, "fresh timer should not be expired");
+  assert(host.banaScore === 0 && host.challengerScore === 0, "host state should expose starting scores");
 
   const start = await req("/api/host/start-round", { method: "POST", body: "{}" });
   assert(start.data.ok, `start round failed: ${start.data.message}`);
@@ -331,6 +518,10 @@ try {
   assert(challBust.banaWord && challBust.challengerWord, "challenger reveal both words after bust");
   assert(host.winner === "bana", "challenger bust means Bana wins");
   assert(host.banaStreak === 1, "Bana streak should increase");
+  assert(host.banaScore === 1, "Bana score should auto-increment on challenger bust");
+  assert(host.challengerScore === 0, "challenger score should stay 0 when Bana wins");
+  assert(challBust.banaScore === 1, "challenger page state should include updated scores");
+  assert(!("challengerWord" in challPlay), "challenger still must not see own word during play");
 
   const nextRound = await req("/api/host/start-round", { method: "POST", body: "{}" });
   assert(nextRound.data.ok, "second round should start");
@@ -361,6 +552,7 @@ try {
   assert(host.challengerName === "小華", "challenger name updated");
   assert(host.banaStreak === 1, "Bana streak kept");
   assert(host.challengerStreak === 0, "challenger streak reset");
+  assert(host.banaScore === 0 && host.challengerScore === 0, "next challenger resets scores by default");
   assert(host.challengerToken !== rotated.data.challengerToken, "next challenger rotates token");
 
   const obsPage = await fetch(`${BASE}/obs`);
@@ -368,7 +560,15 @@ try {
   assert(obsHtml.includes("background: transparent") || (await fetch(`${BASE}/css/obs.css`).then((r) => r.text())).includes("background: transparent"), "OBS must be transparent");
   assert(!obsHtml.includes("Live2D"), "OBS must not include Live2D placeholder");
   assert(!obsHtml.includes("聊天室"), "OBS must not include fake chat");
+  assert(obsHtml.includes("id=\"streakBadge\""), "OBS must keep the center streak badge");
+  assert(obsHtml.includes("id=\"banaScoreBadge\""), "OBS must include Bana score badge");
+  assert(obsHtml.includes("id=\"challengerScoreBadge\""), "OBS must include challenger score badge");
+  const obsCss = await fetch(`${BASE}/css/obs.css`).then((r) => r.text());
+  assert(obsCss.includes("flex-shrink: 0"), "OBS header pills should not shrink");
+  assert(obsCss.includes("text-overflow: ellipsis"), "OBS player names should truncate");
 
+  await runScoreChecks();
+  await runScoreMigrationChecks();
   await runTimerLimitChecks();
 
   console.log("E2E passed");

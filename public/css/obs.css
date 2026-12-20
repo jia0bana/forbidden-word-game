@@ -57,19 +57,49 @@ body.preview {
   height: 62px;
   display: flex;
   align-items: center;
+  gap: 10px;
   padding: 0 26px;
   font-size: 32px;
   color: #1a1a1c;
   border-bottom: 5px solid #1a1a1c;
+  min-width: 0;
+}
+
+.sb .player-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sb .head-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  flex-shrink: 0;
 }
 
 .sb .pill {
-  margin-left: auto;
+  flex-shrink: 0;
   font-size: 26px;
   background: #1a1a1c;
   padding: 0 16px;
   border-radius: 20px;
+  white-space: nowrap;
 }
+
+.sb .score-pill {
+  color: #fff;
+}
+
+.sb .score-pill .score-num {
+  font-weight: 900;
+}
+
+#banaScoreBadge .score-num { color: #ffd24c; }
+#challengerScoreBadge .score-num { color: #9aa8ff; }
 
 .sb .body {
   display: flex;
@@ -224,6 +254,7 @@ body.preview {
 }
 
 .sb.busted .pill { display: none; }
+.sb.busted .head-pills { display: none; }
 .sb.busted .stamp { display: inline-flex; align-items: center; }
 
 .center .winner {
