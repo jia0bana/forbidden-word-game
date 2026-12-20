@@ -86,6 +86,35 @@
 .badge-yellow { background: #ffd23f; color: #1a1a1c; }
 .badge-red { background: #e8262f; color: #fff; }
 
+.score-board {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 12px;
+  align-items: end;
+  margin-top: 16px;
+  padding: 14px;
+  border: 5px solid #1a1a1c;
+  border-radius: 16px;
+  background: #fff;
+}
+
+.score-label {
+  font-size: 16px;
+  color: #5c584e;
+}
+
+.score-value {
+  font-size: 32px;
+  line-height: 1.1;
+  margin: 4px 0 10px;
+}
+
+.score-controls { gap: 8px; }
+
+@media (max-width: 900px) {
+  .score-board { grid-template-columns: 1fr; }
+}
+
 .pick-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

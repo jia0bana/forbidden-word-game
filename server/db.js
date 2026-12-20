@@ -53,8 +53,32 @@ function openDb() {
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS "match" (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      bana_score INTEGER NOT NULL DEFAULT 0,
+      challenger_score INTEGER NOT NULL DEFAULT 0
+    );
   `);
+  ensureMatchScoreColumns(db);
   return db;
+}
+
+function tableColumns(database, table) {
+  return database.prepare(`PRAGMA table_info("${table}")`).all().map((col) => col.name);
+}
+
+function ensureMatchScoreColumns(database) {
+  const cols = new Set(tableColumns(database, "match"));
+  if (!cols.has("bana_score")) {
+    database.exec('ALTER TABLE "match" ADD COLUMN bana_score INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!cols.has("challenger_score")) {
+    database.exec('ALTER TABLE "match" ADD COLUMN challenger_score INTEGER NOT NULL DEFAULT 0');
+  }
+  const row = database.prepare('SELECT id FROM "match" WHERE id = 1').get();
+  if (!row) {
+    database.prepare('INSERT INTO "match" (id, bana_score, challenger_score) VALUES (1, 0, 0)').run();
+  }
 }
 
 const db = openDb();
@@ -80,7 +104,19 @@ const stmts = {
   setKv: db.prepare(
     "INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
   ),
+  getMatchScores: db.prepare(
+    'SELECT bana_score AS banaScore, challenger_score AS challengerScore FROM "match" WHERE id = 1'
+  ),
+  setMatchScores: db.prepare(
+    'INSERT INTO "match" (id, bana_score, challenger_score) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET bana_score = excluded.bana_score, challenger_score = excluded.challenger_score'
+  ),
 };
+
+function clampScore(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.floor(n));
+}
 
 function now() {
   return Date.now();
@@ -97,6 +133,8 @@ function defaultMatch() {
     round: 0,
     banaStreak: 0,
     challengerStreak: 0,
+    banaScore: 0,
+    challengerScore: 0,
     phase: "idle",
     challengerCandidates: [],
     banaCandidates: [],
@@ -121,25 +159,53 @@ function seedStarters() {
   insertMany();
 }
 
+function scoresFromTable() {
+  const row = stmts.getMatchScores.get();
+  if (!row) return { banaScore: 0, challengerScore: 0 };
+  return {
+    banaScore: clampScore(row.banaScore),
+    challengerScore: clampScore(row.challengerScore),
+  };
+}
+
+function applyPersistedScores(match, parsed) {
+  const tableScores = scoresFromTable();
+  const jsonHasScores =
+    parsed &&
+    (Object.prototype.hasOwnProperty.call(parsed, "banaScore") ||
+      Object.prototype.hasOwnProperty.call(parsed, "challengerScore"));
+  if (jsonHasScores) {
+    match.banaScore = clampScore(parsed.banaScore ?? match.banaScore);
+    match.challengerScore = clampScore(parsed.challengerScore ?? match.challengerScore);
+  } else {
+    match.banaScore = tableScores.banaScore;
+    match.challengerScore = tableScores.challengerScore;
+  }
+  return match;
+}
+
 function loadMatch() {
   const row = stmts.getKv.get("match");
   if (!row) {
-    const match = defaultMatch();
+    const match = applyPersistedScores(defaultMatch(), null);
     saveMatch(match);
     return match;
   }
   try {
     const parsed = JSON.parse(row.value);
-    return { ...defaultMatch(), ...parsed };
+    return applyPersistedScores({ ...defaultMatch(), ...parsed }, parsed);
   } catch {
-    const match = defaultMatch();
+    const match = applyPersistedScores(defaultMatch(), null);
     saveMatch(match);
     return match;
   }
 }
 
 function saveMatch(match) {
+  match.banaScore = clampScore(match.banaScore);
+  match.challengerScore = clampScore(match.challengerScore);
   stmts.setKv.run("match", JSON.stringify(match));
+  stmts.setMatchScores.run(match.banaScore, match.challengerScore);
 }
 
 function init() {

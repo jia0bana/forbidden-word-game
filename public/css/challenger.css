@@ -25,6 +25,9 @@
   box-shadow: 0 6px 0 rgba(0,0,0,.28);
 }
 .pick-card.locked { background: #8c97ff; }
+.score-row { gap: 10px; }
+.score-stat { background: #1a1a1c; color: #ffd24c; }
+.score-stat.challenger { color: #9aa8ff; }
 .timer-xl { font-size: 48px; letter-spacing: 2px; }
 .timer-xl.time-up { color: #e8262f; }
 .timer-status {

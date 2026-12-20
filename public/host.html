@@ -66,6 +66,26 @@
             <span class="badge badge-red" id="streakBadge">尚無連勝</span>
           </div>
 
+          <div class="score-board" id="scoreBoard">
+            <div class="score-side">
+              <div class="score-label">Bana</div>
+              <div class="score-value" id="banaScoreText">0 分</div>
+              <div class="row score-controls">
+                <button class="btn btn-cream btn-compact" type="button" data-score-side="bana" data-score-delta="-1">-1</button>
+                <button class="btn btn-compact" type="button" data-score-side="bana" data-score-delta="1">+1</button>
+              </div>
+            </div>
+            <div class="score-side">
+              <div class="score-label">挑戰者</div>
+              <div class="score-value" id="challengerScoreText">0 分</div>
+              <div class="row score-controls">
+                <button class="btn btn-cream btn-compact" type="button" data-score-side="challenger" data-score-delta="-1">-1</button>
+                <button class="btn btn-compact" type="button" data-score-side="challenger" data-score-delta="1">+1</button>
+              </div>
+            </div>
+            <button class="btn btn-dark" type="button" id="resetScoreBtn">比分歸零</button>
+          </div>
+
           <div class="dark-panel" id="timerPanel" style="margin-top:16px">
             <div class="panel-body" style="text-align:center">
               <div class="timer-xl" id="timerText">⏱ 00:00</div>
@@ -126,6 +146,10 @@
           <label class="row" style="font-weight:700">
             <input id="keepBanaStreak" type="checkbox" checked>
             保留 Bana 目前連勝
+          </label>
+          <label class="row" style="font-weight:700">
+            <input id="resetScoreOnNext" type="checkbox" checked>
+            換人時比分歸零
           </label>
           <div class="row" style="margin-top:10px">
             <button class="btn btn-dark" id="confirmNextBtn">確認更換並換新連結</button>

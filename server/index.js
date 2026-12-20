@@ -156,6 +156,19 @@ app.post("/api/host/bust", (req, res) => {
   jsonOk(res);
 });
 
+app.post("/api/host/score", (req, res) => {
+  const body = req.body || {};
+  const result = body.reset
+    ? game.resetScores()
+    : game.adjustScore(body.side, body.delta);
+  if (!result.ok) return jsonErr(res, result);
+  broadcast();
+  jsonOk(res, {
+    banaScore: result.banaScore,
+    challengerScore: result.challengerScore,
+  });
+});
+
 app.post("/api/host/timer", (req, res) => {
   const result = game.timerControl(req.body?.action);
   if (!result.ok) return jsonErr(res, result);
@@ -170,7 +183,8 @@ app.post("/api/host/rotate-token", (_req, res) => {
 });
 
 app.post("/api/host/next-challenger", (req, res) => {
-  const result = game.nextChallenger(req.body?.name, Boolean(req.body?.keepBanaStreak));
+  const resetScore = req.body?.resetScore === undefined ? true : Boolean(req.body.resetScore);
+  const result = game.nextChallenger(req.body?.name, Boolean(req.body?.keepBanaStreak), resetScore);
   if (!result.ok) return jsonErr(res, result);
   broadcast();
   jsonOk(res, result);

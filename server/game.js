@@ -131,6 +131,8 @@ function publicBase() {
     challengerName: match.challengerName,
     banaStreak: match.banaStreak,
     challengerStreak: match.challengerStreak,
+    banaScore: match.banaScore || 0,
+    challengerScore: match.challengerScore || 0,
     streakLabel: streakLabel(),
     timer: snapshotTimer(),
     busted: match.phase === "bust" ? match.busted : null,
@@ -422,13 +424,49 @@ function bust(who) {
     match.winner = "challenger";
     match.challengerStreak += 1;
     match.banaStreak = 0;
+    match.challengerScore = (match.challengerScore || 0) + 1;
   } else {
     match.winner = "bana";
     match.banaStreak += 1;
     match.challengerStreak = 0;
+    match.banaScore = (match.banaScore || 0) + 1;
   }
   persist();
   return { ok: true };
+}
+
+function clampScore(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.floor(n));
+}
+
+function adjustScore(side, delta) {
+  if (side !== "bana" && side !== "challenger") {
+    return { ok: false, status: 400, message: "比分對象不正確" };
+  }
+  const step = Number(delta);
+  if (step !== 1 && step !== -1) {
+    return { ok: false, status: 400, message: "比分只能 +1 或 -1" };
+  }
+  if (side === "bana") {
+    match.banaScore = clampScore((match.banaScore || 0) + step);
+  } else {
+    match.challengerScore = clampScore((match.challengerScore || 0) + step);
+  }
+  persist();
+  return {
+    ok: true,
+    banaScore: match.banaScore,
+    challengerScore: match.challengerScore,
+  };
+}
+
+function resetScores() {
+  match.banaScore = 0;
+  match.challengerScore = 0;
+  persist();
+  return { ok: true, banaScore: 0, challengerScore: 0 };
 }
 
 function timerControl(action) {
@@ -446,7 +484,7 @@ function rotateToken() {
   return { ok: true, challengerToken: match.challengerToken };
 }
 
-function nextChallenger(rawName, keepBanaStreak) {
+function nextChallenger(rawName, keepBanaStreak, resetScore = true) {
   const name = normalizeName(rawName, "");
   if (!name) return { ok: false, status: 400, message: "請輸入下一位挑戰者的名字" };
   if (graphemeLength(name) > MAX_NAME_LEN) {
@@ -457,6 +495,10 @@ function nextChallenger(rawName, keepBanaStreak) {
   match.challengerName = name;
   match.challengerStreak = 0;
   if (!keepBanaStreak) match.banaStreak = 0;
+  if (resetScore) {
+    match.banaScore = 0;
+    match.challengerScore = 0;
+  }
   match.round = 0;
   match.phase = "idle";
   match.challengerCandidates = [];
@@ -530,6 +572,8 @@ module.exports = {
   hostPick,
   challengerPick,
   bust,
+  adjustScore,
+  resetScores,
   timerControl,
   rotateToken,
   nextChallenger,
