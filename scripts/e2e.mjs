@@ -169,24 +169,26 @@ async function runScoreChecks() {
 
     const keepScores = await jsonAt(scoreBase, "/api/host/next-challenger", {
       method: "POST",
-      body: JSON.stringify({ name: "小美", keepBanaStreak: true, resetScore: false }),
+      body: JSON.stringify({ name: "小美", keepBanaStreak: true }),
     });
     assert(keepScores.data.ok, "next challenger can keep scores");
     host = (await jsonAt(scoreBase, "/api/state?role=host")).data;
-    assert(host.banaScore === 1 && host.challengerScore === 1, "unchecked resetScore keeps the current score");
+    assert(host.banaScore === 1 && host.challengerScore === 1, "omitting resetScore keeps the current score");
 
     const resetOnNext = await jsonAt(scoreBase, "/api/host/next-challenger", {
       method: "POST",
-      body: JSON.stringify({ name: "小華", keepBanaStreak: true }),
+      body: JSON.stringify({ name: "小華", keepBanaStreak: true, resetScore: true }),
     });
-    assert(resetOnNext.data.ok, "next challenger default reset should succeed");
+    assert(resetOnNext.data.ok, "next challenger resetScore true should succeed");
     host = (await jsonAt(scoreBase, "/api/state?role=host")).data;
-    assert(host.banaScore === 0 && host.challengerScore === 0, "next challenger resets scores by default");
+    assert(host.banaScore === 0 && host.challengerScore === 0, "resetScore true resets both scores");
 
     const hostPage = await fetch(`${scoreBase}/host`);
     const hostHtml = await hostPage.text();
     assert(hostHtml.includes("比分歸零"), "host page should include score reset");
     assert(hostHtml.includes("換人時比分歸零"), "host page should include next-challenger score reset checkbox");
+    assert(hostHtml.includes('id="resetScoreOnNext" type="checkbox"'), "host page should include the next-challenger score reset checkbox");
+    assert(!hostHtml.includes('id="resetScoreOnNext" type="checkbox" checked'), "next-challenger score reset checkbox should be unchecked by default");
     assert(hostHtml.includes('data-score-side="bana"'), "host page should include Bana score buttons");
 
     const obsPage = await fetch(`${scoreBase}/obs`);
@@ -552,7 +554,7 @@ try {
   assert(host.challengerName === "小華", "challenger name updated");
   assert(host.banaStreak === 1, "Bana streak kept");
   assert(host.challengerStreak === 0, "challenger streak reset");
-  assert(host.banaScore === 0 && host.challengerScore === 0, "next challenger resets scores by default");
+  assert(host.banaScore === 1 && host.challengerScore === 0, "next challenger keeps scores by default");
   assert(host.challengerToken !== rotated.data.challengerToken, "next challenger rotates token");
 
   const obsPage = await fetch(`${BASE}/obs`);
