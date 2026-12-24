@@ -1,11 +1,11 @@
 services:
   - type: web
-    name: bana-forbidden-word-game
+    name: bana-zhuyin-christmas-gift
     runtime: node
     plan: free
-    buildCommand: npm ci
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
-    healthCheckPath: /
+    healthCheckPath: /submit
     envVars:
       - key: NODE_ENV
         value: production

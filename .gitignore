@@ -1,9 +1,7 @@
 node_modules/
-data/*.db
-data/*.db-journal
-data/*.db-wal
-data/*.db-shm
-data/*.db-*
-.env
-.DS_Store
+.next/
+.pglite/
+.local-host-password
 *.log
+*.tsbuildinfo
+.DS_Store

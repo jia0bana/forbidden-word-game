@@ -1,19 +1,27 @@
 {
-  "name": "bana-forbidden-word-dc-1v1",
+  "name": "zhuyin-christmas-gift",
   "version": "1.0.0",
   "private": true,
-  "description": "蕉バナ Bana 禁詞遊戲 DC 1v1 — 綜藝節目風即時直播輔助",
-  "main": "server/index.js",
-  "scripts": {
-    "start": "node server/index.js",
-    "dev": "node server/index.js",
-    "test": "node scripts/e2e.mjs"
-  },
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "next dev --hostname 0.0.0.0 --port 3000",
+    "build": "next build && node scripts/migrate.mjs",
+    "start": "next start --hostname 0.0.0.0 --port ${PORT:-3000}"
   },
   "dependencies": {
-    "better-sqlite3": "^11.8.1",
-    "express": "^4.21.2"
+    "@electric-sql/pglite": "^0.3.14",
+    "next": "^16.1.1",
+    "pg": "^8.16.3",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.2",
+    "@types/pg": "^8.16.0",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "typescript": "^5.9.3"
   }
 }
