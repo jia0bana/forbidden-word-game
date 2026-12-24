@@ -7,6 +7,7 @@ type Submission = {
   id: string;
   nickname: string;
   zhuyin: string;
+  hint: string;
   correct_answer: string;
   done: boolean;
   excluded_from_draw: boolean;
@@ -312,6 +313,11 @@ export default function HostPage() {
                     {item.excluded_from_draw ? <span className="badge">不抽這筆</span> : null}
                   </div>
                   <p className="zhuyin">{item.zhuyin}</p>
+                  {item.hint ? (
+                    <p className="item-hint">
+                      <span>小提示</span> {item.hint}
+                    </p>
+                  ) : null}
                   <div className="answer-row">
                     <span>正確答案</span>
                     <span className={`answer${show ? "" : " hidden"}`}>{show ? item.correct_answer : "？？？？"}</span>
@@ -363,6 +369,7 @@ export default function HostPage() {
             <section className="guess-box">
               <h2>✏️ 我的最終答案</h2>
               <p className="muted">{selected ? `目前顯示：${selected.nickname}` : "尚未選擇投稿"}</p>
+              {selected?.hint ? <p className="selected-hint">小提示：{selected.hint}</p> : null}
               <div
                 className="guess-preview"
                 onDragOver={(event) => event.preventDefault()}

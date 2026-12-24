@@ -6,6 +6,7 @@ const CONTROL = /[\u0000-\u001F\u007F]/;
 export const LIMITS = {
   nickname: 16,
   zhuyin: 40,
+  hint: 30,
   answer: 30,
   guess: 40,
 } as const;
@@ -46,6 +47,15 @@ export function validateZhuyin(value: unknown): string | null {
   if (zhuyin.length < 1 || zhuyin.length > LIMITS.zhuyin) return null;
   if (CONTROL.test(zhuyin)) return null;
   return zhuyin;
+}
+
+export function validateHint(value: unknown): string | null {
+  if (value == null || value === "") return "";
+  if (typeof value !== "string") return null;
+  const hint = cleanText(value, LIMITS.hint);
+  if (hint.length > LIMITS.hint) return null;
+  if (CONTROL.test(hint)) return null;
+  return hint;
 }
 
 export function validateAnswer(value: unknown): string | null {

@@ -12,6 +12,7 @@ export async function GET() {
       ? {
           nickname: selected.nickname,
           zhuyin: selected.zhuyin,
+          hint: selected.hint,
         }
       : null,
     finalGuess: state.final_guess,

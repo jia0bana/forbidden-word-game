@@ -145,12 +145,6 @@ h1, h2, .serif {
   color: var(--red-deep);
 }
 
-.hint-box-tip {
-  margin-top: 8px;
-  font-size: 0.92rem;
-  font-weight: 800;
-}
-
 .hint-box-note {
   margin-top: 6px;
   font-size: 0.86rem;
@@ -373,6 +367,23 @@ textarea { min-height: 88px; resize: vertical; }
   line-height: 1.5;
 }
 
+.item-hint, .selected-hint {
+  margin: 0 0 8px;
+  color: var(--pine-deep);
+  font-weight: 700;
+}
+
+.item-hint span {
+  display: inline-flex;
+  margin-right: 6px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: #f3e3b0;
+  color: #6a4b00;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
 .answer {
   min-width: 120px;
   padding: 6px 10px;
@@ -508,6 +519,18 @@ body.obs-page, html:has(body.obs-page) { background: transparent !important; }
   line-height: 1.25;
   font-weight: 900;
   letter-spacing: 0.12em;
+}
+
+.obs-hint {
+  display: inline-block;
+  margin: 18px 0 0;
+  padding: 10px 22px;
+  border-radius: 18px;
+  border: 3px dashed var(--gold);
+  background: #fff4cc;
+  color: #6a4b00;
+  font-size: 32px;
+  font-weight: 800;
 }
 
 .obs-bottom {

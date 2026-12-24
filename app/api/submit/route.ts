@@ -14,7 +14,7 @@ import {
 import { addSubmission, hasSubmitted } from "@/lib/game";
 import { publicJson } from "@/lib/http";
 import { hitRateLimit } from "@/lib/rate-limit";
-import { validateAnswer, validateNickname, validateZhuyin, zhuyinWarnings } from "@/lib/validate";
+import { validateAnswer, validateHint, validateNickname, validateZhuyin, zhuyinWarnings } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
@@ -55,16 +55,18 @@ export async function POST(request: Request) {
 
   const nickname = validateNickname(body.nickname);
   const zhuyin = validateZhuyin(body.zhuyin);
+  const hint = validateHint(body.hint);
   const answer = validateAnswer(body.answer);
   if (!nickname) return publicJson({ error: "請填寫暱稱（最多 16 字）" }, 400);
   if (!zhuyin) return publicJson({ error: "請填寫注音投稿（最多 40 字）" }, 400);
+  if (hint == null) return publicJson({ error: "小提示最多 30 字" }, 400);
   if (!answer) return publicJson({ error: "請填寫正確答案（最多 30 字）" }, 400);
 
   const allowed = await hitRateLimit(`submit:${tokenHash}:${clientIp(request)}`, 6, 10 * 60 * 1000);
   if (!allowed) return publicJson({ error: "投稿太頻繁，請稍後再試" }, 429);
 
   try {
-    await addSubmission({ nickname, zhuyin, answer, viewerToken: tokenHash });
+    await addSubmission({ nickname, zhuyin, hint, answer, viewerToken: tokenHash });
   } catch (error) {
     const message = error instanceof Error ? error.message : "投稿失敗";
     const status = message.includes("已經投稿") ? 409 : 403;

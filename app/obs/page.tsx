@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 type ObsState = {
-  selected: { nickname: string; zhuyin: string } | null;
+  selected: { nickname: string; zhuyin: string; hint: string } | null;
   finalGuess: string;
   hasGuessImage: boolean;
   guessRev: number;
@@ -49,6 +49,7 @@ export default function ObsPage() {
             <section className="obs-card">
               <p className="obs-label">注音投稿</p>
               <p className="obs-zhuyin">{selected.zhuyin}</p>
+              {selected.hint ? <p className="obs-hint">小提示：{selected.hint}</p> : null}
             </section>
           </div>
           <div className="obs-bottom">

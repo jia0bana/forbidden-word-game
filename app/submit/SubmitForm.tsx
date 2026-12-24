@@ -40,6 +40,7 @@ export function SubmitForm({
   const [state, setState] = useState<PublicState>(initial);
   const [nickname, setNickname] = useState("");
   const [zhuyin, setZhuyin] = useState("");
+  const [hint, setHint] = useState("");
   const [answer, setAnswer] = useState("");
   const [company, setCompany] = useState("");
   const [error, setError] = useState("");
@@ -91,6 +92,7 @@ export function SubmitForm({
         body: JSON.stringify({
           nickname,
           zhuyin,
+          hint,
           answer,
           company,
           viewerToken: readLocal(TOKEN_KEY),
@@ -161,6 +163,15 @@ export function SubmitForm({
               {warning}
             </p>
           ))}
+          <label htmlFor="hint">小提示</label>
+          <input
+            id="hint"
+            maxLength={30}
+            value={hint}
+            onChange={(e) => setHint(e.target.value)}
+            placeholder="可以不填"
+          />
+          <p className="hint">例如：辦公室、生活用品</p>
           <label htmlFor="answer">正確答案</label>
           <input
             id="answer"

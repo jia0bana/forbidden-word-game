@@ -5,6 +5,7 @@ export type Submission = {
   id: string;
   nickname: string;
   zhuyin: string;
+  hint: string;
   correct_answer: string;
   done: boolean;
   excluded_from_draw: boolean;
@@ -40,11 +41,12 @@ const STATE_SELECT = `select submissions_open, selected_id, final_guess, answer_
   guess_rev, submission_limit, (final_guess_image is not null) as has_guess_image
   from game_state where id = 1`;
 
-const SUBMISSION_COLUMNS = `id, nickname, zhuyin, correct_answer, done, excluded_from_draw, created_at, is_test`;
+const SUBMISSION_COLUMNS = `id, nickname, zhuyin, hint, correct_answer, done, excluded_from_draw, created_at, is_test`;
 
 function asSubmission(row: Submission): Submission {
   return {
     ...row,
+    hint: row.hint ?? "",
     done: Boolean(row.done),
     excluded_from_draw: Boolean(row.excluded_from_draw),
     is_test: Boolean(row.is_test),
@@ -107,6 +109,7 @@ export async function submissionsAreOpen(): Promise<{ open: boolean; count: numb
 export async function addSubmission(input: {
   nickname: string;
   zhuyin: string;
+  hint: string;
   answer: string;
   viewerToken: string;
 }): Promise<void> {
@@ -116,9 +119,9 @@ export async function addSubmission(input: {
 
   try {
     await sql(
-      `insert into submissions (id, nickname, zhuyin, correct_answer, viewer_token)
-       values ($1, $2, $3, $4, $5)`,
-      [randomUUID(), input.nickname, input.zhuyin, input.answer, input.viewerToken],
+      `insert into submissions (id, nickname, zhuyin, hint, correct_answer, viewer_token)
+       values ($1, $2, $3, $4, $5, $6)`,
+      [randomUUID(), input.nickname, input.zhuyin, input.hint, input.answer, input.viewerToken],
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
